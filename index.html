@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda de Contactos Profesional</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #27ae60; --danger: #e74c3c; }
+        
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background-color: #f0f2f5; 
+            padding: 10px; /* Menos padding en móviles */
+            margin: 0;
+        }
+
+        .container { 
+            max-width: 650px; 
+            margin: 20px auto; 
+            background: white; 
+            padding: 20px; 
+            border-radius: 12px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1); 
+        }
+
+        h1 { text-align: center; color: var(--primary); margin-bottom: 25px; font-size: 1.8rem; }
+        .hidden { display: none; }
+        
+        /* Controles de Filtrado Responsivos */
+        .filter-group { 
+            display: flex; 
+            gap: 10px; 
+            margin-bottom: 20px; 
+            flex-direction: row; /* Por defecto horizontal */
+        }
+
+        input, select { 
+            flex: 1; 
+            padding: 12px; 
+            border: 1px solid #ddd; 
+            border-radius: 8px; 
+            outline: none; 
+            font-size: 16px; /* Evita el zoom automático en iOS */
+        }
+
+        /* Lista de contactos */
+        .contact-item { 
+            background: #fff; 
+            border: 1px solid #eee; 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin-bottom: 10px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            transition: 0.3s; 
+        }
+
+        .contact-info {
+            word-break: break-all; /* Evita que correos largos rompan el diseño */
+        }
+
+        .tag { 
+            font-size: 0.7em; 
+            padding: 4px 10px; 
+            border-radius: 15px; 
+            color: white; 
+            font-weight: bold; 
+            display: inline-block;
+            margin-top: 5px;
+            text-transform: uppercase; 
+        }
+
+        .tag-Amigos { background-color: #ae59cf; }
+        .tag-Familia { background-color: #52f144; color: #333; }
+        .tag-Trabajo { background-color: #3e6ceb; }
+
+        .btn { 
+            padding: 12px; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            color: white; 
+            transition: 0.2s; 
+            text-align: center;
+        }
+
+        .btn-add { background-color: var(--success); width: 100%; margin-top: 10px; }
+        .btn-edit { background-color: var(--accent); padding: 10px 15px; }
+        .btn-delete { background-color: var(--danger); padding: 10px 15px; }
+        .btn-cancel { background-color: #95a5a6; width: 100%; margin-top: 10px; }
+
+        /* --- MEDIA QUERIES (Responsividad) --- */
+
+        @media (max-width: 500px) {
+            .container { padding: 15px; margin: 10px; }
+            
+            h1 { font-size: 1.5rem; }
+
+            .filter-group { 
+                flex-direction: column; /* Buscador y Filtro uno sobre otro */
+            }
+
+            .contact-item { 
+                flex-direction: column; /* Datos y Botones uno sobre otro */
+                align-items: flex-start;
+                gap: 15px;
+            }
+
+            .contact-actions {
+                width: 100%;
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+            }
+
+            .btn-edit, .btn-delete {
+                flex: 1; /* Botones más grandes para dedos en móvil */
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Agenda de Contactos</h1>
+
+    <section id="main-view">
+        <div class="filter-group">
+            <input type="text" id="searchInput" placeholder="Buscar nombre o móvil..." onkeyup="applyFilters()">
+            <select id="filterCategory" onchange="applyFilters()">
+                <option value="Todos">Todas las categorías</option>
+                <option value="Amigos">Amigos</option>
+                <option value="Familia">Familia</option>
+                <option value="Trabajo">Trabajo</option>
+            </select>
+        </div>
+
+        <div id="contactList"></div>
+        <button class="btn btn-add" onclick="showForm()">+ Agregar Nuevo Contacto</button>
+    </section>
+
+    <section id="form-view" class="hidden">
+        <h2 id="formTitle">Nuevo Contacto</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <input type="hidden" id="editIndex">
+            <input type="text" id="name" placeholder="Nombre completo">
+            <input type="tel" id="phone" placeholder="Teléfono / Móvil">
+            <input type="email" id="email" placeholder="Correo electrónico">
+            <select id="category">
+                <option value="Amigos">Amigos</option>
+                <option value="Familia">Familia</option>
+                <option value="Trabajo">Trabajo</option>
+            </select>
+            <button class="btn btn-add" onclick="saveContact()">Guardar Contacto</button>
+            <button class="btn btn-cancel" onclick="hideForm()">Regresar</button>
+        </div>
+    </section>
+</div>
+
+<script>
+    let contacts = JSON.parse(localStorage.getItem('contacts')) || [];
+
+    function init() {
+        renderContacts(contacts);
+    }
+
+    function applyFilters() {
+        const searchText = document.getElementById('searchInput').value.toLowerCase();
+        const selectedCat = document.getElementById('filterCategory').value;
+
+        const filtered = contacts.filter(c => {
+            const matchesText = c.name.toLowerCase().includes(searchText) || c.phone.includes(searchText);
+            const matchesCat = (selectedCat === "Todos" || c.category === selectedCat);
+            return matchesText && matchesCat;
+        });
+
+        renderContacts(filtered);
+    }
+
+    function renderContacts(data) {
+        const listContainer = document.getElementById('contactList');
+        listContainer.innerHTML = '';
+
+        if (data.length === 0) {
+            listContainer.innerHTML = '<p style="text-align:center; color:#888;">No se encontraron registros.</p>';
+            return;
+        }
+
+        data.forEach((c) => {
+            const realIndex = contacts.indexOf(c);
+            
+            listContainer.innerHTML += `
+                <div class="contact-item">
+                    <div class="contact-info">
+                        <strong>${c.name}</strong> <span class="tag tag-${c.category}">${c.category}</span><br>
+                        <small>${c.phone}<br>${c.email}</small>
+                    </div>
+                    <div class="contact-actions">
+                        <button class="btn btn-edit" onclick="showForm(${realIndex})">✎</button>
+                        <button class="btn btn-delete" onclick="deleteContact(${realIndex})">🗑</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function showForm(index = -1) {
+        document.getElementById('main-view').classList.add('hidden');
+        document.getElementById('form-view').classList.remove('hidden');
+        if(index >= 0) {
+            const c = contacts[index];
+            document.getElementById('formTitle').innerText = "Modificar Contacto";
+            document.getElementById('editIndex').value = index;
+            document.getElementById('name').value = c.name;
+            document.getElementById('phone').value = c.phone;
+            document.getElementById('email').value = c.email;
+            document.getElementById('category').value = c.category;
+        } else {
+            document.getElementById('formTitle').innerText = "Nuevo Contacto";
+            clearForm();
+        }
+    }
+
+    function hideForm() {
+        document.getElementById('main-view').classList.remove('hidden');
+        document.getElementById('form-view').classList.add('hidden');
+        clearForm();
+    }
+
+    function clearForm() {
+        document.getElementById('name').value = '';
+        document.getElementById('phone').value = '';
+        document.getElementById('email').value = '';
+        document.getElementById('editIndex').value = -1;
+    }
+
+    function saveContact() {
+        const name = document.getElementById('name').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const category = document.getElementById('category').value;
+        const index = document.getElementById('editIndex').value;
+
+        if (!name || !phone || !email) {
+            alert("Error: Todos los campos son obligatorios.");
+            return;
+        }
+
+        const contactData = { name, phone, email, category };
+
+        if (index == -1) {
+            if(contacts.some(c => c.phone === phone)) {
+                alert("Este número ya está agendado.");
+                return;
+            }
+            contacts.push(contactData);
+        } else {
+            contacts[index] = contactData;
+        }
+
+        localStorage.setItem('contacts', JSON.stringify(contacts));
+        hideForm();
+        applyFilters();
+    }
+
+    function deleteContact(index) {
+        if (confirm("¿Seguro que deseas eliminar este contacto?")) {
+            contacts.splice(index, 1);
+            localStorage.setItem('contacts', JSON.stringify(contacts));
+            applyFilters();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
